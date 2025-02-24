@@ -56,8 +56,8 @@ class MovieFrameFooter:
             self.start_in_milliseconds =  Datum(stream).d
             self.end_in_milliseconds = Datum(stream).d
             # inside bbox.
-            self._left = Datum(stream).d
-            self._top = Datum(stream).d
+            self.left = Datum(stream).d
+            self.top = Datum(stream).d
             # TODO: Identify these fields.
             self.unk3 = Datum(stream).d
             self.unk4 = Datum(stream).d
@@ -70,8 +70,8 @@ class MovieFrameFooter:
             self.start_in_milliseconds =  Datum(stream).d
             self.end_in_milliseconds = Datum(stream).d
             # inside bbox.
-            self._left = Datum(stream).d
-            self._top = Datum(stream).d
+            self.left = Datum(stream).d
+            self.top = Datum(stream).d
             # TODO: Identify these fields.
             self.unk5 = Datum(stream).d
             self.unk6 = Datum(stream).d
@@ -108,8 +108,8 @@ class MovieFrame(Bitmap):
 
     def set_footer(self, footer: MovieFrameFooter):
         self.footer = footer
-        self._left = self.footer._left
-        self._top = self.footer._top
+        self._left = self.footer.left
+        self._top = self.footer.top
 
     def decompress_bitmap(self, full_width, full_height, keyframe = None):
         self.full_width = full_width
