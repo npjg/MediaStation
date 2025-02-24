@@ -73,12 +73,12 @@ class MovieFrameFooter:
             self.left = Datum(stream).d
             self.top = Datum(stream).d
             # TODO: Identify these fields.
-            self.unk5 = Datum(stream).d
-            self.unk6 = Datum(stream).d
-            self.unk7 = Datum(stream).d
+            self.z_index = Datum(stream).d
+            self.diff_between_keyframe_and_frame_x = Datum(stream).d
+            self.diff_between_keyframe_and_frame_y = Datum(stream).d
             # This index is zero-based.
             self.index = Datum(stream).d
-            self.unk8 = Datum(stream).d
+            self.keyframe_index = Datum(stream).d
             self.unk9 = Datum(stream).d
 
 ## An extended bitmap header for a single movie frame. 
