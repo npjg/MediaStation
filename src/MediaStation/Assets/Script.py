@@ -459,13 +459,13 @@ class CodeChunk:
             opcode = maybe_cast_to_enum(Datum(stream).d, Opcodes)
             if Opcodes.IfElse == opcode:
                 values_to_compare = self.read_statement(stream)
-                code_if_true = CodeChunk(stream)
-                code_if_false = CodeChunk(stream)
+                code_if_true = CodeChunk(stream).statements
+                code_if_false = CodeChunk(stream).statements
                 statement = [instruction_type, opcode, values_to_compare, code_if_true, code_if_false]
 
             elif Opcodes.While == opcode:
                 condition = self.read_statement(stream)
-                code = CodeChunk(stream)
+                code = CodeChunk(stream).statements
                 statement = [instruction_type, opcode, condition, code]
 
             elif Opcodes.Return == opcode:
