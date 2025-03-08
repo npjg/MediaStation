@@ -9,13 +9,13 @@ from .. import global_variables
 from ..Primitives.Datum import Datum
 
 ## Aims to support decompilation from Media Script bytecode.
-## Newer titles have very little bytecode in CXT files, but 
-## earlier titles have a lot. It seems that the scripting for 
+## Newer titles have very little bytecode in CXT files, but
+## earlier titles have a lot. It seems that the scripting for
 ## newer titles is baked into the EXE, not in the CXTs.
 ##
 ## Figuring out this bytecode would have been nearly impossible
 ## if not for the U.S. English version of "If You Give a Mouse a Cookie",
-## whose Script assets included debug strings that held human-readable 
+## whose Script assets included debug strings that held human-readable
 ## Media Script!
 
 class InstructionType(IntEnum):
@@ -39,7 +39,7 @@ class Opcodes(IntEnum):
     Multiply = 215
     Divide = 216
     Modulo = 217
-    Unk2 = 218 # TODO: Likely something with ## constants like ##DOWN?
+    Negate = 218
     CallRoutine = 219
     # Method calls are like routine calls, but they have an implicit "self"
     # parameter that is always the first. For example:
@@ -53,13 +53,17 @@ class Opcodes(IntEnum):
     DeclareVariables = 221
     While = 224
     Return = 222
+    Unk1 = 223
+    CallFunctionFromVariable = 225
 
-class BuiltInFunction(IntEnum): 
+class BuiltInFunction(IntEnum):
     # TODO: Split out routines and methods into different enums.
     # ROUTINES.
     # effectTransitionOnSync = 13 # PARAMS: 1
     drawing = 37 # PARAMS: 5
+    # TimeOfDay = 101
     EffectTransition = 102 # PARAMS: 1
+    # effectTransitionOnSync = 103 # PARAMS: 1
     PrintStringToConsole = 180 # PARAMS: 1+
     # TODO: What object types does CursorSet apply to?
     # Currently it's only in var_7be1_cursor_currentTool in
@@ -67,7 +71,7 @@ class BuiltInFunction(IntEnum):
     cursorSet = 200 # PARAMS: 0
     spatialHide = 203 # PARAMS: 1
     spatialMoveTo = 204 # PARAMS: 2
-    spatialZMoveTo = 216
+    spatialZMoveTo = 216 # PARAMS: 1
     spatialShow = 202 # PARAMS: 1
     timePlay = 206 # PARAMS: 1
     timeStop = 207 # PARAMS: 0
@@ -100,7 +104,8 @@ class BuiltInFunction(IntEnum):
 
     # CAMERA METHODS.
     stopPan = 350 # PARAMS: 0
-    viewportMoveTo = 352 # PARAMS: 2    
+    viewportMoveTo = 352 # PARAMS: 2
+    xViewportPosition = 356 # PARAMS: 0
     yViewportPosition = 357 # PARAMS: 0
     panTo = 370 # PARAMS: 4
 
@@ -114,6 +119,7 @@ class BuiltInFunction(IntEnum):
     isLoaded = 376 # PARAMS: 1
 
     # PATH METHODS.
+    setDuration = 262 # PARAMS: 1
     percentComplete = 263
 
     # TEXT METHODS.
@@ -130,12 +136,13 @@ class BuiltInFunction(IntEnum):
     count = 249 # PARAMS: 0
     # Looks like this lets you call a method on all the items in a collection.
     # Examples look like : var_7be1_collect_shapes.send(spatialHide);
-    send = 257 # PARAMS: 1+. Looks like the first param is the function, 
+    send = 257 # PARAMS: 1+. Looks like the first param is the function,
                # and the next params are any arguments you want to send.
+    jumble = 255
     # Seeking seems to be finding the index where a certain item is.
     seek = 256 # PARAMS: 1
     sort = 266 # PARAMS: 0
-    deleteAt = 258 # PARAMS: 1 
+    deleteAt = 258 # PARAMS: 1
 
     # PRINTER METHODS.
     openLens = 346 # PARAMS: 0
@@ -164,7 +171,7 @@ class VariableScope(IntEnum):
     Parameter = 2
     Global = 4
 
-# TODO: This is a debugging script to help decompile the bytecode 
+# TODO: This is a debugging script to help decompile the bytecode
 # when there are opcodes we have documented but still provide a
 # fall-through when there are undocuemnted opcodes.
 def maybe_cast_to_enum(value, enum_class):
@@ -184,8 +191,6 @@ def pprint_debug(object):
 
 class VariableDeclaration:
     class Type(IntEnum):
-        # This is an "array", but the IMT sources 
-        # use the term "collection".
         COLLECTION = 0x0007
         STRING = 0x0006
         ASSET_ID = 0x0005
@@ -251,7 +256,7 @@ class Function:
         self.file_id = Datum(chunk)
         # The script ID is only populated if the script is in its own chunk.
         # If it is instead attached to an asset header, it takes on the ID of that asset.
-        # Functions with low ID numbers are "built-in" functions, and 
+        # Functions with low ID numbers are "built-in" functions, and
         # functions with large ID numbers are user-defined functions.
         self.id = Datum(chunk).d + 19900
         global_variables.application.logger.debug(f'Function(): Reading function {self.id}')
@@ -299,10 +304,7 @@ class EventHandler:
         SoundAbort = 19
         SoundFailure = 20
         SoundStopped = 29
-        # TODO: Crayola doesn't have any of these, but 
-        # by process of elimination comparing to the movies,
-        # this is likely correct.
-        SoundBegin = 30 
+        SoundBegin = 30
 
         # MOVIE EVENTS.
         MovieEnd = 15
@@ -319,12 +321,12 @@ class EventHandler:
         Entry = 17
         Exit = 27
 
-        # CONTEXT EVENTS. 
+        # CONTEXT EVENTS.
         LoadComplete = 44 # PARAMS: 1 - Context ID
 
         # TEXT EVENTS.
-        Input = 37 # Text
-        Error = 38 # Text
+        Input = 37
+        Error = 38
 
         # CAMERA EVENTS.
         PanAbort = 43
@@ -336,13 +338,13 @@ class EventHandler:
         PathEnd = 16
 
     class ArgumentType(IntEnum):
-        # There is still an argument value provided when it's null, 
+        # There is still an argument value provided when it's null,
         # it might well be the number of bytes in the bytecode. It doens't seem
         # to be constant.
         Null = 0
         AsciiCode = 1 # TODO: Why is this datum type a float?
         Time = 3
-        Unk1 = 4 # Appars to happen with MovieStart?
+        Unk1 = 4 # Appears to happen with MovieStart?
         Context = 5
 
     ## Reads a compiled script from a binary stream at is current position.
@@ -366,7 +368,7 @@ class EventHandler:
         #
         #  - On KeyDown "\r" (Hotspot)
         #    A keydown of 0 seems to indicate ANY key down will trigger the
-        #    event. Not sure yet if this includes 
+        #    event. Not sure yet if this includes
         #
         #  - On Time 00:10.00 (Timer)
         #    The argument here is the time value, which is stored in the
@@ -377,13 +379,13 @@ class EventHandler:
 		#   On SoundAbort
         #    ...
 		#   End
-        # 
+        #
         # Or even the same event type with different params:
         #   On KeyDown "A"
 		#   On KeyDown "B"
         #    ...
 		#   End
-        #  
+        #
         # In these cases, a separate event handler seems to be created for each
         # event, and the bytecode is the same between them.
         self.argument_type = maybe_cast_to_enum(Datum(chunk).d, EventHandler.ArgumentType)
@@ -439,11 +441,11 @@ class CodeChunk:
         return self._stream.tell() >= self._end_offset
 
     # This is a recursive function that builds a statement.
-    # Statement probably isn't ths best term, since statements can contain other statements. 
-    # And I don't want to imply that it is some sort of atomic thing. 
+    # Statement probably isn't ths best term, since statements can contain other statements.
+    # And I don't want to imply that it is some sort of atomic thing.
     ## \param[in] stream - A binary stream at the start of the statement.
     def read_statement(self, stream):
-        # TODO: Find a better way to figure out if we are expecting a code chunk. 
+        # TODO: Find a better way to figure out if we are expecting a code chunk.
         maybe_instruction_type_maybe_code_chunk_length = Datum(stream)
         if (Datum.Type.UINT32_1 == maybe_instruction_type_maybe_code_chunk_length.t):
             raise ValueError("Expected code statement, but got code chunk!")
@@ -470,7 +472,11 @@ class CodeChunk:
                 value = self.read_statement(stream)
                 statement = [instruction_type, opcode, value]
 
-            elif Opcodes.Unk2 == opcode:
+            elif Opcodes.Unk1 == opcode:
+                value = self.read_statement(stream)
+                statement = [instruction_type, opcode, value]
+
+            elif Opcodes.Negate == opcode:
                 lhs = self.read_statement(stream)
                 statement = [instruction_type, opcode, lhs]
 
@@ -520,6 +526,12 @@ class CodeChunk:
                 params = [self.read_statement(stream) for _ in range(parameter_count)]
                 statement = [instruction_type, opcode, function_id, parameter_count, this, params]
 
+            elif (Opcodes.CallFunctionFromVariable == opcode):
+                parameter_count = Datum(stream).d
+                var = self.read_statement(stream)
+                params = [self.read_statement(stream) for _ in range(parameter_count)]
+                statement = [instruction_type, opcode, parameter_count, var, params]
+
             else:
                 unk1 = Datum(stream).d
                 unk2 = Datum(stream).d
@@ -531,8 +543,8 @@ class CodeChunk:
             instruction_type = maybe_cast_to_enum(maybe_instruction_type_maybe_code_chunk_length.d, InstructionType)
             operand_type = maybe_cast_to_enum(Datum(stream).d, OperandType)
             if OperandType.String == operand_type:
-                # Note that this is not a datum with a type code 
-                # of string. In this case, the operand type is stored 
+                # Note that this is not a datum with a type code
+                # of string. In this case, the operand type is stored
                 # in a datum of its own. So we MUST read the string here
                 # and cannot delegate that to the Datum as just another
                 # string type.
@@ -555,7 +567,7 @@ class CodeChunk:
 
             else:
                 value = Datum(stream).d
-                
+
             statement = [instruction_type, operand_type, value]
             iteratively_built_statement.extend(statement)
 
